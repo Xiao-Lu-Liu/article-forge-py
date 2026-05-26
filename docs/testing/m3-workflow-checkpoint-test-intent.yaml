@@ -1,0 +1,26 @@
+# Test Intent: M3 Workflow Checkpoint vs Runtime Checkpoint
+# [test_id: M3-T001]
+# This file defines what the acceptance test must verify for the checkpoint boundary.
+# It is frozen after implementation starts and should not be modified without a change request.
+
+task_id: TASK-M3-WORKFLOW-CHECKPOINT
+milestone: M3
+tests:
+  - test_id: M3-T001
+    test_name: test_workflow_checkpoint_is_distinct_from_runtime_checkpoint
+    purpose: workflow checkpoint 与 runtime checkpoint 是两类不同状态与对象
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/workflows/article/checkpoint.py
+      - app/runtime/run_engine.py
+    must_not_do:
+      - use runtime approval mechanism for workflow checkpoint
+      - conflate WorkflowCheckpoint with ApprovalRequest
+      - manually set wf.status to bypass checkpoint
+      - call private methods
+    observable_assertions:
+      - workflow checkpoint creates WorkflowCheckpoint object
+      - runtime checkpoint creates ApprovalRequest object
+      - workflow status becomes WAITING_CHECKPOINT (not WAITING_APPROVAL)
+      - checkpoint resolution restores workflow to RUNNING status

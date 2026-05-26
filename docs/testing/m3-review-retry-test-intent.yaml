@@ -1,0 +1,27 @@
+# Test Intent: M3 Review Retry
+# [test_id: M3-T002]
+# This file defines what the acceptance test must verify for the review-fail retry path.
+# It is frozen after implementation starts and should not be modified without a change request.
+
+task_id: TASK-M3-REVIEW-RETRY
+milestone: M3
+tests:
+  - test_id: M3-T002
+    test_name: test_review_fail_returns_to_next_round_plan
+    purpose: review fail 后自动进入下一轮 plan，round +1
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/workflows/article/stages.py
+      - app/workflows/article/checkpoint.py
+      - app/workflows/article/models.py
+    must_not_do:
+      - manually mutate workflow stage
+      - manually mutate round
+      - call private methods
+      - bypass public_entrypoint
+      - skip checkpoint resolution path
+    observable_assertions:
+      - workflow status becomes RUNNING after checkpoint resolution
+      - workflow stage becomes PLAN_READY
+      - workflow round increments to 2

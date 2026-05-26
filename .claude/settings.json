@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m pytest tests/integration/test_runtime_m2_tooling_approval.py -v)",
+      "Bash(python -m pytest tests/integration/test_runtime_m2_tooling_approval.py::TestFsWriteApprovalPath::test_run_resumes_after_approval_and_completes_write -v)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(python -c ' *)",
+      "Bash(python -m app.cli.main workflow create test-final)",
+      "Bash(python -m app.cli.main workflow status test-final)",
+      "Bash(python -m app.cli.main workflow next test-final)",
+      "Bash(find /Users/liuxiaolu/Documents -name \"m4-ux-surface.md\" 2>/dev/null)",
+      "Read(//Users/liuxiaolu/Documents/**)",
+      "Bash(python scripts/check_validation_report_schema.py)",
+      "Bash(python scripts/check_docs_sync.py)",
+      "Bash(grep -rn \"^[a-z0-9-]*$\" /Users/liuxiaolu/Documents/New/project/article-forge-py)",
+      "Bash(echo \"AFPY_LLM_API_KEY=test-key-123\")",
+      "Bash(python -c \"import os; from dotenv import load_dotenv; print\\('cwd:', os.getcwd\\(\\)\\); print\\('load_dotenv result:', load_dotenv\\(\\)\\); print\\('API_KEY after load:', os.environ.get\\('AFPY_LLM_API_KEY', 'NOT SET'\\)\\)\")",
+      "Read(//private/tmp/**)"
+    ],
+    "additionalDirectories": [
+      "/Users/liuxiaolu/Documents/New/project/article-forge-py/app/workflows/article",
+      "/Users/liuxiaolu/Documents/New/project/article-forge-py/app/storage",
+      "/Users/liuxiaolu/Documents/New/project/article-forge-py/app/service",
+      "/Users/liuxiaolu/Documents/New/project/article-forge-py/app/workflows",
+      "/Users/liuxiaolu/Documents/New/project/article-forge-py/app/runtime"
+    ]
+  }
+}

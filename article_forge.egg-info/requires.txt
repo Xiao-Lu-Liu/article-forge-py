@@ -1,0 +1,13 @@
+streamlit>=1.40.0
+crewai>=0.80.0
+langchain-openai>=0.2.0
+pyyaml>=6.0
+pytest>=8.3.0
+pytest-asyncio>=0.25.0
+pytest-cov>=6.0.0
+
+[kimi]
+langchain-openai
+
+[minimax]
+langchain-openai

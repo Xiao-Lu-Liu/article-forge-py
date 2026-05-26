@@ -1,0 +1,87 @@
+# Test Intent: M4 UX Surface
+# This file defines what the acceptance tests must verify for the UX surface layer.
+# It is frozen after implementation starts and should not be modified without a change request.
+
+task_id: TASK-M4-UX-SURFACE
+milestone: M4
+tests:
+  - test_id: M4-T001
+    test_name: test_cli_and_ui_show_consistent_workflow_status
+    purpose: CLI 和 UI 展示同一 workflow 时状态一致
+    public_entrypoint: WorkflowService.get_workflow
+    scope_files:
+      - app/service/workflow_service.py
+      - app/cli/
+      - app/ui/
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - directly mutate workflow state
+    observable_assertions:
+      - CLI formatter output matches UI formatter output for same workflow
+      - workflow status, stage, round are consistent
+
+  - test_id: M4-T002
+    test_name: test_approval_resolve_updates_both_run_and_approval_state
+    purpose: 审批处理后 run 和 approval 状态同时更新
+    public_entrypoint: RuntimeService.resolve_approval
+    scope_files:
+      - app/service/runtime_service.py
+      - app/runtime/approval_service.py
+      - app/runtime/run_engine.py
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - directly mutate run or approval state
+    observable_assertions:
+      - after resolve_approval, run status reflects the resolution
+      - after resolve_approval, approval request status reflects the resolution
+      - run_id is preserved (same run resumes)
+
+  - test_id: M4-T003
+    test_name: test_run_detail_events_match_event_log
+    purpose: Run Detail 展示的事件顺序与 event log 一致
+    public_entrypoint: RuntimeService.get_events
+    scope_files:
+      - app/service/runtime_service.py
+      - app/runtime/event_store.py
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - reorder events manually
+    observable_assertions:
+      - events returned by get_events are in chronological order
+      - event types match those stored in event log
+      - event count matches event log
+
+  - test_id: M4-T004
+    test_name: test_workflow_persistence_across_restart
+    purpose: 重启后 workflow 状态可恢复
+    public_entrypoint: WorkflowService.create_workflow
+    scope_files:
+      - app/service/workflow_service.py
+      - app/storage/workflow_store.py
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - directly mutate persisted workflow
+    observable_assertions:
+      - workflow created before restart is retrievable after restart
+      - workflow status, stage, round are preserved
+
+  - test_id: M4-T005
+    test_name: test_cli_approve_once_vs_always_different_behavior
+    purpose: --always 和默认行为有区别
+    public_entrypoint: RuntimeService.resolve_approval
+    scope_files:
+      - app/service/runtime_service.py
+      - app/runtime/approval_service.py
+      - app/cli/
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - manually set approval resolution type
+    observable_assertions:
+      - default approval creates APPROVED_ONCE resolution
+      - --always approval creates APPROVED_ALWAYS resolution
+      - subsequent tool calls with same tool name behave differently based on resolution type

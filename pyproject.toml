@@ -1,0 +1,38 @@
+[project]
+name = "article-forge"
+version = "0.1.0"
+description = "Local multi-agent writing workflow with human-in-the-loop"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.40.0",
+    "click>=8.1.0",
+    "crewai>=0.80.0",
+    "langchain-openai>=0.2.0",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+]
+
+[project.optional-dependencies]
+kimi = ["langchain-openai"]
+minimax = ["langchain-openai"]
+dev = ["pre-commit>=4.0.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+]

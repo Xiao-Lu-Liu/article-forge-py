@@ -1,0 +1,85 @@
+# Test Intent: M5 Intent Clarification Loop Control — Acceptance Tests
+# This file defines what the acceptance tests must verify for M5 intent clarification.
+# It is frozen after implementation starts and should not be modified without a change request.
+
+task_id: TASK-M5-INTENT-CLARIFICATION-ACCEPTANCE
+milestone: M5
+tests:
+  - test_id: M5C-T005
+    test_name: test_intent_clarification_exceed_max_rounds_with_recommendation_autoproceeds
+    purpose: 澄清超限且有推荐方向时，必须自动收敛并继续流程
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - block workflow when recommended_option_id is present at max rounds
+      - manually mutate round or status
+    observable_assertions:
+      - workflow advances to intent_ready after max rounds with recommendation
+      - human_feedback contains auto-selected direction note
+
+  - test_id: M5C-T008
+    test_name: test_intent_clarification_loops_until_ready_with_realistic_article_input
+    purpose: intent_clarifier 必须能进行多轮澄清，用户答案必须被注入后续 run，直到 intent 明确后才推进 stage
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+      - app/workflows/article/intent_clarification.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually mutate workflow stage
+      - drop previous user answers between clarification rounds
+    observable_assertions:
+      - after multiple clarification rounds, workflow advances to intent_ready
+      - user answers appear in subsequent agent run messages
+      - workflow status transitions from waiting_human to running
+
+  - test_id: M5C-T009
+    test_name: test_intent_clarification_exceed_max_rounds_with_feedback_autoproceeds
+    purpose: 澄清超限且有人类反馈时，必须基于反馈自动收敛并继续流程
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - block workflow when human_feedback is present at max rounds
+      - manually mutate round or status
+    observable_assertions:
+      - workflow advances to intent_ready after max rounds with feedback
+      - human_feedback contains auto-proceed note
+
+  - test_id: M5C-T010
+    test_name: test_minimal_e2e_workflow_intent_choice_answer_resume_to_research
+    purpose: 端到端链路验证：intent 澄清 -> 选择推荐方向/回答 -> 恢复推进 -> research
+    public_entrypoint: WorkflowService.submit_detected_intent_answer
+    scope_files:
+      - app/service/workflow_service.py
+      - app/workflows/article/orchestrator.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually mutate workflow stage
+      - lose selected_option_id between steps
+    observable_assertions:
+      - selected_option_id is persisted after submission
+      - workflow advances through intent_ready to research_ready
+      - selected direction appears in subsequent agent messages
+
+  - test_id: M5C-T011
+    test_name: test_research_web_search_records_backend_and_sources
+    purpose: research 阶段调用 web_search 后，research artifact 必须包含 backend 和 sources 字段
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/tools/web_search.py
+      - app/storage/article_store.py
+    must_not_do:
+      - bypass public_entrypoint
+      - mock web_search result without backend_used field
+    observable_assertions:
+      - research artifact contains Sources section
+      - tool result includes backend_used field
+      - workflow stage advances to research_ready

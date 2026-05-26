@@ -1,0 +1,245 @@
+# Test Intent: M4.5 Usable Article Workflow
+# This file defines what the acceptance tests must verify for M4.5.
+# It is frozen after implementation starts and should not be modified without a change request.
+
+task_id: TASK-M4-5-USABLE-ARTICLE-WORKFLOW
+milestone: M4.5
+tests:
+  - test_id: M45-T001
+    test_name: test_create_workflow_requires_article_idea
+    purpose: 创建 workflow 时必须提供非空 article idea，并持久化 ArticleWorkflowInput
+    public_entrypoint: WorkflowService.create_workflow
+    scope_files:
+      - app/service/workflow_service.py
+      - app/storage/workflow_store.py
+      - app/workflows/article/input.py
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - create workflow with empty or whitespace-only raw_idea
+    observable_assertions:
+      - create_workflow raises ValueError when raw_idea is empty
+      - create_workflow raises ValueError when raw_idea is whitespace-only
+      - ArticleWorkflowInput is persisted to disk after successful create
+      - workflow_run.input_ref points to the saved input slug
+
+  - test_id: M45-T002
+    test_name: test_ui_create_workflow_persists_article_input
+    purpose: UI 创建文章时表单数据被正确保存
+    public_entrypoint: WorkflowService.create_workflow
+    scope_files:
+      - app/ui/pages/dashboard.py
+      - app/service/workflow_service.py
+      - app/storage/workflow_store.py
+    must_not_do:
+      - bypass public_entrypoint
+      - call private methods
+      - save only slug without article input fields
+    observable_assertions:
+      - after UI form submission, ArticleWorkflowInput is retrievable via get_workflow_input
+      - all fields (raw_idea, target_reader, article_type, source_materials, constraints) are preserved
+
+  - test_id: M45-T003
+    test_name: test_step_workflow_passes_raw_idea_to_first_agent
+    purpose: 首次 step 把 raw idea 传给 intent agent
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually construct user_input instead of using stored raw_idea
+    observable_assertions:
+      - first step uses raw_idea from ArticleWorkflowInput as user_input to intent_clarifier
+      - after first step, intent.md artifact is produced
+
+  - test_id: M45-T004
+    test_name: test_provider_missing_blocks_execution_without_stage_advance
+    purpose: 未配置 provider 时不允许伪成功推进 stage
+    public_entrypoint: WorkflowService.step_workflow
+    scope_files:
+      - app/llm/openai_compatible.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - allow step_workflow to return success when provider is not configured
+      - silently skip LLM calls
+    observable_assertions:
+      - when AFPY_LLM_API_KEY is not set, step_workflow raises ValueError or returns workflow with FAILED/BLOCKED status
+      - workflow stage does not advance when provider is missing
+
+  - test_id: M45-T005
+    test_name: test_approval_resolution_resumes_same_run
+    purpose: approval approve 后恢复同一 run
+    public_entrypoint: RuntimeService.resolve_approval
+    scope_files:
+      - app/runtime/approval_service.py
+      - app/runtime/run_engine.py
+    must_not_do:
+      - bypass public_entrypoint
+      - create a new run_id on approval resume
+    observable_assertions:
+      - after approval resolve with APPROVED_ONCE, the same run_id resumes
+      - the resumed run continues from where it was blocked, not from scratch
+
+  - test_id: M45-T006
+    test_name: test_workflow_detail_displays_artifact_content
+    purpose: Workflow Detail 显示 artifact 正文
+    public_entrypoint: WorkflowService.read_artifact
+    scope_files:
+      - app/service/workflow_service.py
+      - app/ui/pages/workflow_detail.py
+    must_not_do:
+      - bypass public_entrypoint
+      - display only artifact filenames instead of content
+    observable_assertions:
+      - artifact content (not just filename) is returned by read_artifact
+      - UI displays artifact content in expandable sections
+
+  - test_id: M45-T007
+    test_name: test_checkpoint_resolution_continues_same_workflow_run
+    purpose: checkpoint resolution 后继续同一 workflow run
+    public_entrypoint: WorkflowService.resolve_checkpoint
+    scope_files:
+      - app/workflows/article/checkpoint.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - create a new workflow run on checkpoint resolution
+    observable_assertions:
+      - after resolve_checkpoint with "continue", same workflow_run_id is preserved
+      - workflow status transitions to RUNNING after checkpoint resolution
+      - review-fail checkpoint resolution increments round
+
+  - test_id: M45-T008
+    test_name: test_old_article_forge_prompts_are_loaded_for_agents
+    purpose: agent prompt 来自直接复制后的旧版角色文档
+    public_entrypoint: app.storage.prompt_store.get_agent_prompt
+    scope_files:
+      - app/storage/prompt_store.py
+      - app/workflows/article/spec.py
+    must_not_do:
+      - use hard-coded prompt strings instead of loading from files
+      - modify loaded prompts at runtime
+    observable_assertions:
+      - get_agent_prompt returns non-empty string for each actor
+      - prompt content includes role-specific keywords from old agent markdown
+      - prompts are loaded directly from article-forge/*.md files
+
+  - test_id: M45-T009
+    test_name: test_final_artifact_visible_after_completed_workflow
+    purpose: 完成后 UI 可看到 final artifact 正文
+    public_entrypoint: WorkflowService.read_artifact
+    scope_files:
+      - app/service/workflow_service.py
+      - app/ui/pages/workflow_detail.py
+      - app/workflows/article/orchestrator.py
+    must_not_do:
+      - mark workflow as completed without producing final.md
+      - bypass public_entrypoint to read artifact
+    observable_assertions:
+      - after workflow status is COMPLETED, final.md is accessible via read_artifact
+      - UI shows final artifact content (not just "completed" status)
+
+  - test_id: M45-T010
+    test_name: test_create_workflow_accepts_chinese_slug
+    purpose: 创建 workflow 时允许中文 slug，同时保留文件路径安全约束
+    public_entrypoint: WorkflowService.create_workflow
+    scope_files:
+      - app/service/workflow_service.py
+      - app/storage/workflow_store.py
+      - app/storage/article_store.py
+      - app/ui/pages/dashboard.py
+    must_not_do:
+      - bypass public_entrypoint
+      - allow path separators or dot segments in slug
+      - normalize Chinese characters into lossy ASCII aliases
+    observable_assertions:
+      - create_workflow accepts a slug containing Chinese characters, digits, and hyphens
+      - created workflow is retrievable by the original Chinese slug
+      - invalid path-like slugs are rejected before persistence
+
+  - test_id: M45-T011
+    test_name: test_later_agent_step_gets_non_empty_context_when_user_input_is_empty
+    purpose: 后续 agent 即使没有显式 user_input，也不能向 provider 发送空 user message
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually mutate workflow stage
+      - send empty user message to provider
+    observable_assertions:
+      - planner step produces non-empty user message containing run agent context
+      - raw_idea from ArticleWorkflowInput is preserved in the message
+
+  - test_id: M45-T012
+    test_name: test_checkpoint_feedback_is_passed_to_next_agent_run
+    purpose: 用户在 checkpoint 中填写的反馈必须进入下一次 agent run 的 user message
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/service/workflow_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually mutate workflow stage
+      - drop human_feedback before passing to agent
+    observable_assertions:
+      - next agent run user message contains checkpoint feedback text
+      - workflow human_feedback is cleared after being consumed
+
+  - test_id: M45-T013
+    test_name: test_unclear_intent_output_becomes_workflow_agent_question
+    purpose: 普通 assistant 输出中的 unclear 澄清问题应变成 workflow-level Agent Question
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/workflows/article/intent_clarification.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually set human_prompt
+    observable_assertions:
+      - workflow status becomes waiting_human
+      - workflow human_prompt contains the clarification question
+
+  - test_id: M45-T014
+    test_name: test_structured_intent_clarification_output_becomes_agent_question
+    purpose: 结构化 intent_status/can_proceed 输出应稳定触发 Agent Question
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/workflows/article/intent_clarification.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually set human_prompt
+    observable_assertions:
+      - workflow status becomes waiting_human
+      - workflow human_prompt contains questions from structured output
+
+  - test_id: M45-T015
+    test_name: test_json_intent_clarification_output_becomes_agent_question
+    purpose: JSON 协议输出应直接解析 questions，而不是依赖关键词
+    public_entrypoint: ArticleOrchestrator.step
+    scope_files:
+      - app/workflows/article/orchestrator.py
+      - app/workflows/article/intent_clarification.py
+    must_not_do:
+      - bypass public_entrypoint
+      - manually set human_prompt
+    observable_assertions:
+      - workflow status becomes waiting_human
+      - workflow human_prompt contains questions from JSON payload
+
+  - test_id: M45-T016
+    test_name: test_pending_intent_write_allows_submit_clarification_before_approval
+    purpose: intent fs_write 审批 pending 时，仍可先提交澄清答案
+    public_entrypoint: WorkflowService.submit_detected_intent_answer
+    scope_files:
+      - app/service/workflow_service.py
+      - app/runtime/approval_service.py
+    must_not_do:
+      - bypass public_entrypoint
+      - require approval before accepting clarification answer
+    observable_assertions:
+      - clarification answer is persisted while intent write is pending approval
+      - workflow human_prompt and human_feedback are updated
